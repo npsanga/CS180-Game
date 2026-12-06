@@ -64,7 +64,9 @@ public class MenuScreen extends JFrame {
         }
 
         playButton.addActionListener(e -> {
-            System.out.println("Play button clicked!");
+            dispose();
+            GameScreen gameScreen = new GameScreen();
+            gameScreen.showGame();
         });
 
         bottomPanel.add(playButton);
