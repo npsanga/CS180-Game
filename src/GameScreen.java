@@ -100,10 +100,24 @@ public class GameScreen extends JFrame {
         }
 
         private void movePlayer() {
-            if (pressedKeys.contains(KeyEvent.VK_UP)) playerY -= speed;
-            if (pressedKeys.contains(KeyEvent.VK_DOWN)) playerY += speed;
-            if (pressedKeys.contains(KeyEvent.VK_LEFT)) playerX -= speed;
-            if (pressedKeys.contains(KeyEvent.VK_RIGHT)) playerX += speed;
+            int dx = 0;
+            int dy = 0;
+
+            if (pressedKeys.contains(KeyEvent.VK_UP) || pressedKeys.contains(KeyEvent.VK_W)) dy -= 1;
+            if (pressedKeys.contains(KeyEvent.VK_DOWN) || pressedKeys.contains(KeyEvent.VK_S)) dy += 1;
+            if (pressedKeys.contains(KeyEvent.VK_LEFT) || pressedKeys.contains(KeyEvent.VK_A)) dx -= 1;
+            if (pressedKeys.contains(KeyEvent.VK_RIGHT) || pressedKeys.contains(KeyEvent.VK_D)) dx += 1;
+
+            // Normalize the movement vector so diagonal movement isn't faster
+            // than straight movement (multiply by 1/sqrt(2) when both axes move).
+            if (dx != 0 && dy != 0) {
+                final double diagonalFactor = 1.0 / Math.sqrt(2.0);
+                playerX += dx * speed * diagonalFactor;
+                playerY += dy * speed * diagonalFactor;
+            } else {
+                playerX += dx * speed;
+                playerY += dy * speed;
+            }
 
             // Keep the player inside the window bounds.
             if (playerX < 0) playerX = 0;
