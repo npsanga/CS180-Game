@@ -41,8 +41,10 @@ public class GameScreen extends JFrame {
     }
 
     /**
-     * Inner panel that draws the player sprite and updates its position
-     * based on which arrow keys are currently held down.
+     * Inner panel that draws the maze, player, enemies and goal item, updates
+     * their positions, and handles collisions. Touching a wall or enemy sends
+     * the player back to the start; touching the goal item advances to the next
+     * level (and returns the player to that level's start).
      */
     private class GamePanel extends JPanel implements ActionListener {
 
@@ -57,14 +59,16 @@ public class GameScreen extends JFrame {
         private double playerY;
         private final int speed = 4;
 
-        private final int levelNumber;
+        private int levelNumber;
         private MazeCollision collision;
         private Image levelSprite;          // scaled to the window for drawing
-        private long startTimeMs;           // when the game screen started
+        private long startTimeMs;           // when the current level started
 
         private Image playerSprite;
         private Image enemySprite;
+        private Image itemSprite;
         private final List<Enemy> enemies = new ArrayList<>();
+        private GoalItem goal;
         private final Set<Integer> pressedKeys = new HashSet<>();
         private final Timer timer;
 
@@ -73,60 +77,14 @@ public class GameScreen extends JFrame {
         }
 
         GamePanel(int levelNumber) {
-            this.levelNumber = Math.max(1, Math.min(MAX_LEVEL, levelNumber));
-
             setBackground(Color.WHITE);
             setFocusable(true);
 
-            // Maze start position is the top-left corner of the screen.
-            playerX = MazeCollision.START_X;
-            playerY = MazeCollision.START_Y;
-            startTimeMs = System.currentTimeMillis();
+            // Load the shared, level-independent sprites once.
+            loadSprites();
 
-            // Load the level background from assets/level[number].png.
-            File levelFile = new File("assets/level" + this.levelNumber + ".png");
-            try {
-                collision = MazeCollision.fromLevel(
-                        this.levelNumber, WINDOW_WIDTH, WINDOW_HEIGHT, playerSize);
-                BufferedImage levelImage = ImageIO.read(levelFile);
-                levelSprite = levelImage.getScaledInstance(
-                        WINDOW_WIDTH, WINDOW_HEIGHT, Image.SCALE_SMOOTH);
-            } catch (IOException e) {
-                System.out.println("Warning: Could not load " + levelFile.getName()
-                        + " - " + e.getMessage());
-                collision = null;
-                levelSprite = null;
-            }
-
-            // Load placeholder sprite; fall back to a drawn square if missing.
-            try {
-                BufferedImage img = ImageIO.read(new File("assets/player.png"));
-                playerSprite = img;
-            } catch (IOException e) {
-                System.out.println("Warning: Could not load player.png - " + e.getMessage());
-                BufferedImage fallback = new BufferedImage(playerSize, playerSize, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g = fallback.createGraphics();
-                g.setColor(new Color(220, 80, 80));
-                g.fillRect(0, 0, playerSize, playerSize);
-                g.dispose();
-                playerSprite = fallback;
-            }
-
-            // Load placeholder enemy sprite; fall back to a purple square if missing.
-            try {
-                enemySprite = ImageIO.read(new File("assets/enemy.png"));
-            } catch (IOException e) {
-                System.out.println("Warning: Could not load enemy.png - " + e.getMessage());
-                BufferedImage fallback = new BufferedImage(Enemy.SIZE, Enemy.SIZE, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g = fallback.createGraphics();
-                g.setColor(new Color(155, 89, 182));
-                g.fillRect(0, 0, Enemy.SIZE, Enemy.SIZE);
-                g.dispose();
-                enemySprite = fallback;
-            }
-
-            // Load all enemies placed for this level (assets/enemies[number].txt).
-            enemies.addAll(Enemy.loadFromLevel(this.levelNumber, "assets", 3.0));
+            // Load (or reload) everything specific to a level.
+            loadLevel(levelNumber);
 
             addKeyListener(new KeyAdapter() {
                 @Override
@@ -143,6 +101,81 @@ public class GameScreen extends JFrame {
             timer = new Timer(FRAME_DELAY, this);
         }
 
+        /** Loads player/enemy/item placeholder sprites with drawn fallbacks. */
+        private void loadSprites() {
+            try {
+                playerSprite = ImageIO.read(new File("assets/player.png"));
+            } catch (IOException e) {
+                System.out.println("Warning: Could not load player.png - " + e.getMessage());
+            }
+            if (playerSprite == null) {
+                playerSprite = solidSquare(playerSize, new Color(220, 80, 80));
+            }
+
+            try {
+                enemySprite = ImageIO.read(new File("assets/enemy.png"));
+            } catch (IOException e) {
+                System.out.println("Warning: Could not load enemy.png - " + e.getMessage());
+            }
+            if (enemySprite == null) {
+                enemySprite = solidSquare(Enemy.SIZE, new Color(155, 89, 182));
+            }
+
+            try {
+                itemSprite = ImageIO.read(new File("assets/item.png"));
+            } catch (IOException e) {
+                System.out.println("Warning: Could not load item.png - " + e.getMessage());
+            }
+            if (itemSprite == null) {
+                itemSprite = solidSquare(GoalItem.SIZE, new Color(255, 200, 40));
+            }
+        }
+
+        /** Loads a level's maze, enemies, and goal item, and resets the player. */
+        private void loadLevel(int level) {
+            this.levelNumber = Math.max(1, Math.min(MAX_LEVEL, level));
+
+            // Maze start position is the top-left corner of the screen.
+            playerX = MazeCollision.START_X;
+            playerY = MazeCollision.START_Y;
+            startTimeMs = System.currentTimeMillis();
+
+            File levelFile = new File("assets/level" + this.levelNumber + ".png");
+            try {
+                collision = MazeCollision.fromLevel(
+                        this.levelNumber, WINDOW_WIDTH, WINDOW_HEIGHT, playerSize);
+                BufferedImage levelImage = ImageIO.read(levelFile);
+                levelSprite = levelImage.getScaledInstance(
+                        WINDOW_WIDTH, WINDOW_HEIGHT, Image.SCALE_SMOOTH);
+            } catch (IOException e) {
+                System.out.println("Warning: Could not load " + levelFile.getName()
+                        + " - " + e.getMessage());
+                collision = null;
+                levelSprite = null;
+            }
+
+            enemies.clear();
+            enemies.addAll(Enemy.loadFromLevel(this.levelNumber, "assets", 3.0));
+
+            // Goal item sits at the bottom-right corner of the screen.
+            goal = GoalItem.bottomRight(WINDOW_WIDTH, WINDOW_HEIGHT);
+        }
+
+        /**
+         * Collects the goal: advance to the next level (resetting the player) or,
+         * after the final level, show the end screen.
+         */
+        private void advanceLevel() {
+            int next = GoalItem.nextLevel(levelNumber, MAX_LEVEL);
+            if (next == GoalItem.NO_MORE_LEVELS) {
+                timer.stop();
+                dispose();
+                new EndScreen().showEnd();
+            } else {
+                loadLevel(next);
+            }
+        }
+
         void start() {
             timer.start();
             requestFocusInWindow();
@@ -153,6 +186,7 @@ public class GameScreen extends JFrame {
             movePlayer();
             updateEnemies();
             checkEnemyCollisions();
+            checkGoalPickup();
             repaint();
         }
 
@@ -219,9 +253,27 @@ public class GameScreen extends JFrame {
             playerY = resolved[1];
         }
 
+        /** If the player touches the goal item, advance to the next level. */
+        private void checkGoalPickup() {
+            Rectangle2D playerBounds =
+                    new Rectangle2D.Double(playerX, playerY, playerSize, playerSize);
+            if (GoalItem.collects(playerBounds, goal)) {
+                advanceLevel();
+            }
+        }
+
         /** True while the level sprite should still be drawn on screen. */
         private boolean isLevelVisible() {
             return System.currentTimeMillis() - startTimeMs < LEVEL_VISIBLE_DURATION_MS;
+        }
+
+        private static Image solidSquare(int size, Color color) {
+            BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = img.createGraphics();
+            g.setColor(color);
+            g.fillRect(0, 0, size, size);
+            g.dispose();
+            return img;
         }
 
         @Override
@@ -229,6 +281,9 @@ public class GameScreen extends JFrame {
             super.paintComponent(g);
             if (levelSprite != null && isLevelVisible()) {
                 g.drawImage(levelSprite, 0, 0, getWidth(), getHeight(), this);
+            }
+            if (goal != null) {
+                goal.draw(g, itemSprite);
             }
             for (Enemy enemy : enemies) {
                 enemy.draw(g, enemySprite);
