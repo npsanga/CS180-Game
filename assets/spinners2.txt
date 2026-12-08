@@ -1,0 +1,4 @@
+# Rotating hazards for level 2
+# format: originX originY length thickness [speedDegrees] [startAngle]
+400 250 180 12 4 0
+250 420 140 12 -3 90

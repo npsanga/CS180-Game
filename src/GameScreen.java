@@ -59,16 +59,32 @@ public class GameScreen extends JFrame {
         private double playerY;
         private final int speed = 4;
 
+        // Player's current movement direction, used to pick the animation frame.
+        private int facingDx;
+        private int facingDy;
+
         private int levelNumber;
         private MazeCollision collision;
         private Image levelSprite;          // scaled to the window for drawing
         private long startTimeMs;           // when the current level started
 
-        private Image playerSprite;
-        private Image enemySprite;
+        private PlayerAnimation playerAnim;
+        private Image enemySpriteA;   // toward end
+        private Image enemySpriteB;   // toward start
         private Image itemSprite;
+        private Image spinnerSprite;
+        private Image checkpointSprite;
         private final List<Enemy> enemies = new ArrayList<>();
+        private final List<Spinner> spinners = new ArrayList<>();
+        private final List<Checkpoint> checkpoints = new ArrayList<>();
         private GoalItem goal;
+
+        // Current spawn point: where the player is sent back to after hitting a
+        // wall, enemy, or spinner. Starts at the maze start and moves to a
+        // checkpoint once the player touches it.
+        private double spawnX;
+        private double spawnY;
+
         private final Set<Integer> pressedKeys = new HashSet<>();
         private final Timer timer;
 
@@ -103,22 +119,26 @@ public class GameScreen extends JFrame {
 
         /** Loads player/enemy/item placeholder sprites with drawn fallbacks. */
         private void loadSprites() {
+            // Load the player's nine directional animation frames (idle, 4
+            // cardinals, 4 diagonals) from placeholder PNGs.
+            playerAnim = new PlayerAnimation("assets", playerSize);
+
             try {
-                playerSprite = ImageIO.read(new File("assets/player.png"));
+                enemySpriteA = ImageIO.read(new File("assets/enemy_a.png"));
             } catch (IOException e) {
-                System.out.println("Warning: Could not load player.png - " + e.getMessage());
+                System.out.println("Warning: Could not load enemy_a.png - " + e.getMessage());
             }
-            if (playerSprite == null) {
-                playerSprite = solidSquare(playerSize, new Color(220, 80, 80));
+            if (enemySpriteA == null) {
+                enemySpriteA = solidSquare(Enemy.SIZE, new Color(155, 89, 182));
             }
 
             try {
-                enemySprite = ImageIO.read(new File("assets/enemy.png"));
+                enemySpriteB = ImageIO.read(new File("assets/enemy_b.png"));
             } catch (IOException e) {
-                System.out.println("Warning: Could not load enemy.png - " + e.getMessage());
+                System.out.println("Warning: Could not load enemy_b.png - " + e.getMessage());
             }
-            if (enemySprite == null) {
-                enemySprite = solidSquare(Enemy.SIZE, new Color(155, 89, 182));
+            if (enemySpriteB == null) {
+                enemySpriteB = solidSquare(Enemy.SIZE, new Color(120, 60, 160));
             }
 
             try {
@@ -129,15 +149,34 @@ public class GameScreen extends JFrame {
             if (itemSprite == null) {
                 itemSprite = solidSquare(GoalItem.SIZE, new Color(255, 200, 40));
             }
+
+            // Spinner placeholder (a thin bar). If the PNG is missing, Spinner.draw
+            // falls back to drawing a rotated rectangle, so no forced square here.
+            try {
+                spinnerSprite = ImageIO.read(new File("assets/spinner.png"));
+            } catch (IOException e) {
+                System.out.println("Warning: Could not load spinner.png - " + e.getMessage());
+            }
+
+            // Checkpoint placeholder. Checkpoint.draw also has its own fallback, so
+            // a missing PNG still shows a tile.
+            try {
+                checkpointSprite = ImageIO.read(new File("assets/checkpoint.png"));
+            } catch (IOException e) {
+                System.out.println("Warning: Could not load checkpoint.png - " + e.getMessage());
+            }
         }
 
         /** Loads a level's maze, enemies, and goal item, and resets the player. */
         private void loadLevel(int level) {
             this.levelNumber = Math.max(1, Math.min(MAX_LEVEL, level));
 
-            // Maze start position is the top-left corner of the screen.
-            playerX = MazeCollision.START_X;
-            playerY = MazeCollision.START_Y;
+            // Each level starts at the maze's top-left corner, and the spawn
+            // point resets to it (checkpoints are re-armed per level).
+            spawnX = MazeCollision.START_X;
+            spawnY = MazeCollision.START_Y;
+            playerX = spawnX;
+            playerY = spawnY;
             startTimeMs = System.currentTimeMillis();
 
             File levelFile = new File("assets/level" + this.levelNumber + ".png");
@@ -157,6 +196,14 @@ public class GameScreen extends JFrame {
             enemies.clear();
             enemies.addAll(Enemy.loadFromLevel(this.levelNumber, "assets", 3.0));
 
+            // Rotating hazards for this level (assets/spinners[number].txt).
+            spinners.clear();
+            spinners.addAll(Spinner.loadFromLevel(this.levelNumber, "assets"));
+
+            // Checkpoints for this level (assets/checkpoints[number].txt).
+            checkpoints.clear();
+            checkpoints.addAll(Checkpoint.loadFromLevel(this.levelNumber, "assets"));
+
             // Goal item sits at the bottom-right corner of the screen.
             goal = GoalItem.bottomRight(WINDOW_WIDTH, WINDOW_HEIGHT);
         }
@@ -168,6 +215,8 @@ public class GameScreen extends JFrame {
         private void advanceLevel() {
             int next = GoalItem.nextLevel(levelNumber, MAX_LEVEL);
             if (next == GoalItem.NO_MORE_LEVELS) {
+                // Beat the final level: freeze the running clock and show the win.
+                GameTimer.stop();
                 timer.stop();
                 dispose();
                 new EndScreen().showEnd();
@@ -185,7 +234,10 @@ public class GameScreen extends JFrame {
         public void actionPerformed(ActionEvent e) {
             movePlayer();
             updateEnemies();
+            updateSpinners();
             checkEnemyCollisions();
+            checkSpinnerCollisions();
+            activateCheckpoints();
             checkGoalPickup();
             repaint();
         }
@@ -198,6 +250,10 @@ public class GameScreen extends JFrame {
             if (pressedKeys.contains(KeyEvent.VK_DOWN) || pressedKeys.contains(KeyEvent.VK_S)) dy += 1;
             if (pressedKeys.contains(KeyEvent.VK_LEFT) || pressedKeys.contains(KeyEvent.VK_A)) dx -= 1;
             if (pressedKeys.contains(KeyEvent.VK_RIGHT) || pressedKeys.contains(KeyEvent.VK_D)) dx += 1;
+
+            // Remember the direction so paintComponent can pick the frame.
+            facingDx = dx;
+            facingDy = dy;
 
             // Normalize the movement vector so diagonal movement isn't faster
             // than straight movement (multiply by 1/sqrt(2) when both axes move).
@@ -225,8 +281,8 @@ public class GameScreen extends JFrame {
             // Collision uses the level's alpha data, so it still applies once the
             // level is invisible.
             if (collision != null && collision.touchesWall(newX, newY)) {
-                playerX = collision.getStartX();
-                playerY = collision.getStartY();
+                playerX = spawnX;
+                playerY = spawnY;
             } else {
                 playerX = newX;
                 playerY = newY;
@@ -240,6 +296,13 @@ public class GameScreen extends JFrame {
             }
         }
 
+        /** Rotates every spinner hazard one tick about its origin. */
+        private void updateSpinners() {
+            for (Spinner spinner : spinners) {
+                spinner.update();
+            }
+        }
+
         /**
          * If the player's bounding box overlaps any enemy, the player is sent
          * back to the start position.
@@ -248,9 +311,34 @@ public class GameScreen extends JFrame {
             Rectangle2D playerBounds =
                     new Rectangle2D.Double(playerX, playerY, playerSize, playerSize);
             double[] resolved = Enemy.resolvePlayerCollision(
-                    playerBounds, enemies, MazeCollision.START_X, MazeCollision.START_Y);
+                    playerBounds, enemies, spawnX, spawnY);
             playerX = resolved[0];
             playerY = resolved[1];
+        }
+
+        /**
+         * If the player's bounding box overlaps any spinning bar, the player is
+         * sent back to the start position.
+         */
+        private void checkSpinnerCollisions() {
+            Rectangle2D playerBounds =
+                    new Rectangle2D.Double(playerX, playerY, playerSize, playerSize);
+            double[] resolved = Spinner.resolvePlayerCollision(
+                    playerBounds, spinners, spawnX, spawnY);
+            playerX = resolved[0];
+            playerY = resolved[1];
+        }
+
+        /**
+         * If the player overlaps an untouched checkpoint, that checkpoint's
+         * position becomes the new spawn point for subsequent resets.
+         */
+        private void activateCheckpoints() {
+            Rectangle2D playerBounds =
+                    new Rectangle2D.Double(playerX, playerY, playerSize, playerSize);
+            double[] spawn = Checkpoint.applySpawn(playerBounds, checkpoints, spawnX, spawnY);
+            spawnX = spawn[0];
+            spawnY = spawn[1];
         }
 
         /** If the player touches the goal item, advance to the next level. */
@@ -282,14 +370,39 @@ public class GameScreen extends JFrame {
             if (levelSprite != null && isLevelVisible()) {
                 g.drawImage(levelSprite, 0, 0, getWidth(), getHeight(), this);
             }
+            for (Checkpoint checkpoint : checkpoints) {
+                checkpoint.draw(g, checkpointSprite);
+            }
             if (goal != null) {
                 goal.draw(g, itemSprite);
             }
-            for (Enemy enemy : enemies) {
-                enemy.draw(g, enemySprite);
+            for (Spinner spinner : spinners) {
+                spinner.draw(g, spinnerSprite);
             }
-            g.drawImage(playerSprite, (int) playerX, (int) playerY,
-                    playerSize, playerSize, this);
+            for (Enemy enemy : enemies) {
+                enemy.draw(g, enemySpriteA, enemySpriteB);
+            }
+            playerAnim.draw(g, facingDx, facingDy, (int) playerX, (int) playerY);
+
+            // Running timer overlay (top-left), ticking every frame until the
+            // player wins (it keeps counting across level transitions).
+            drawTimer(g);
+        }
+
+        private void drawTimer(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setFont(new Font("Monospaced", Font.BOLD, 24));
+            String text = "TIME  " + GameTimer.formattedElapsed();
+            FontMetrics fm = g2.getFontMetrics();
+            int tx = 12;
+            int ty = 12 + fm.getAscent();
+            // Subtle shadow for readability over any background.
+            g2.setColor(new Color(0, 0, 0, 160));
+            g2.fillRect(tx - 6, ty - fm.getAscent() - 4,
+                    fm.stringWidth(text) + 12, fm.getHeight() + 4);
+            g2.setColor(Color.WHITE);
+            g2.drawString(text, tx, ty);
+            g2.dispose();
         }
     }
 }

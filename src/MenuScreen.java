@@ -65,6 +65,9 @@ public class MenuScreen extends JFrame {
 
         playButton.addActionListener(e -> {
             dispose();
+            // Start the running clock when the player presses Play; it keeps
+            // ticking across levels until the player wins.
+            GameTimer.start();
             GameScreen gameScreen = new GameScreen();
             gameScreen.showGame();
         });

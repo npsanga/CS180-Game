@@ -13,9 +13,9 @@ Game: memory maze game
 |  5  | Player collisions with enemies | run + test |
 |  6  | Player reaches goal -> next lvl| run + test |
 |  7  | Second enemy type (rotates)    | run + eyes |
-|  8  | Checkpoints spawn player there | run + test |
 |  9  | Player animation               | eyes       |
 |  10 | Enemy animation                | eyes       |
+|  8  | Checkpoints spawn player there | run + test |
 |  11 | Winning -> end screen          | run + test |
 |  12 | Save high score to file        | run + test |
 |  13 | Load and display highscores    | run + test |

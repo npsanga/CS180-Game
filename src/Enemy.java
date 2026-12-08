@@ -53,6 +53,15 @@ public class Enemy {
     }
 
     /**
+     * True when the enemy is currently traveling toward its end point, false
+     * when traveling back toward its start point. Used to choose the animation
+     * frame so the sprite reflects the direction of travel.
+     */
+    public boolean isMovingToEnd() {
+        return movingToEnd;
+    }
+
+    /**
      * Advances the enemy one tick along its patrol route, bouncing between the
      * start and end points.
      */
@@ -105,6 +114,17 @@ public class Enemy {
     }
 
     public void draw(Graphics g, Image sprite) {
+        draw(g, sprite, sprite);
+    }
+
+    /**
+     * Draws the enemy using a two-frame animation: {@code frameToEnd} while it
+     * travels toward its end point, {@code frameToStart} while returning toward
+     * its start point. Either may be null, in which case a fallback square is
+     * drawn so the enemy is always visible.
+     */
+    public void draw(Graphics g, Image frameToEnd, Image frameToStart) {
+        Image sprite = movingToEnd ? frameToEnd : frameToStart;
         if (sprite != null) {
             g.drawImage(sprite, (int) x, (int) y, SIZE, SIZE, null);
         } else {
