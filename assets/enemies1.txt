@@ -1,0 +1,5 @@
+# Enemy patrol routes for level 1
+# format: startX startY endX endY [speed]   (coordinates are screen pixels)
+40 20 720 20 2
+20 40 20 560 3
+400 300 760 300 3

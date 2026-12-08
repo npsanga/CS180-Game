@@ -1,0 +1,4 @@
+# Enemy patrol routes for level 2
+40 20 720 20 3
+20 40 20 560 2
+720 100 100 100 4
