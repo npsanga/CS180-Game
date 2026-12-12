@@ -56,31 +56,6 @@ public class Enemy {
     }
 
     /**
-     * Current direction of travel in radians (0 = facing right). Used to rotate
-     * the enemy sprite so it always faces the way it is moving.
-     */
-    public double getHeading() {
-        return heading;
-    }
-
-    public double getX() {
-        return x;
-    }
-
-    public double getY() {
-        return y;
-    }
-
-    /**
-     * True when the enemy is currently traveling toward its end point, false
-     * when traveling back toward its start point. Used to choose the animation
-     * frame so the sprite reflects the direction of travel.
-     */
-    public boolean isMovingToEnd() {
-        return movingToEnd;
-    }
-
-    /**
      * Advances the enemy one tick along its patrol route, bouncing between the
      * start and end points.
      */
@@ -138,8 +113,8 @@ public class Enemy {
     /**
      * Draws the enemy so it always faces its current direction of travel. The
      * supplied {@code sprite} is assumed to face right (heading 0) and is
-     * rotated about the sprite's center by {@link #getHeading()}. A null sprite
-     * falls back to a solid square so the enemy is always visible.
+     * rotated about the sprite's center by the current {@code heading}. A null
+     * sprite falls back to a solid square so the enemy is always visible.
      */
     public void draw(Graphics g, Image sprite) {
         if (sprite == null) {

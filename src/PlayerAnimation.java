@@ -87,11 +87,6 @@ public class PlayerAnimation {
         return Frame.DOWN_RIGHT;
     }
 
-    /** Returns the sprite currently associated with a frame (never null). */
-    public BufferedImage spriteFor(Frame frame) {
-        return sprites.get(frame);
-    }
-
     /** Convenience: pick the frame for a movement vector and draw it at (x, y). */
     public void draw(Graphics g, int dx, int dy, int x, int y) {
         BufferedImage img = sprites.get(frameFor(dx, dy));

@@ -74,14 +74,6 @@ public class MazeCollision {
         return new MazeCollision(img, viewWidth, viewHeight, playerSize);
     }
 
-    public double getStartX() {
-        return START_X;
-    }
-
-    public double getStartY() {
-        return START_Y;
-    }
-
     /**
      * True if the player's bounding box at (x, y) overlaps any opaque (wall)
      * pixel of the level sprite.

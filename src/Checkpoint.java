@@ -32,14 +32,6 @@ public class Checkpoint {
         this.y = y;
     }
 
-    public double getX() {
-        return x;
-    }
-
-    public double getY() {
-        return y;
-    }
-
     /** True once the player has touched this checkpoint. */
     public boolean isActivated() {
         return activated;
