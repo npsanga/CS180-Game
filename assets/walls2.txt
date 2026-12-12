@@ -1,0 +1,23 @@
+# Wall rectangles for level 2 (code-driven level format)
+# format: startX startY endX endY width
+#   - A thick line from (startX, startY) to (endX, endY), thickness centered on
+#     the segment. Axis-aligned walls are exact rectangles (width/2 padding).
+#
+# 800x600 window, player 40x40 spawns at (4,4), goal anchored bottom-right (740,540).
+#
+# Layout keeps the level-2 enemy lanes and spinner areas open:
+#   * top band (y < 156) is open across the width  -> (40,20)-(720,20) and
+#     the (720,100)-(100,100) horizontal patrols,
+#   * left column (x < 116) is open top-to-bottom  -> (20,40)-(20,560) patrol
+#     and the checkpoint at (20,300),
+#   * right column (x > 704) is open down to the goal.
+# The spinner at (400,250) and (250,420) sit inside open pockets, not boxed in.
+# Solvability (a walkable path (4,4) -> (740,540)) is checked by WallTest.
+
+150 100 150 600 12
+150 106 300 106 12
+300 100 300 600 12
+450 0 450 300 12
+450 430 450 600 12
+600 300 600 600 12
+600 0 600 170 12

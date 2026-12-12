@@ -1,6 +1,10 @@
+import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Image;
 import java.awt.geom.Rectangle2D;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * A collectible "goal" item placed in the level. When the player touches it,
@@ -23,6 +27,9 @@ public class GoalItem {
 
     /** Margin from the window edge used when anchoring the item to a corner. */
     public static final int CORNER_MARGIN = 20;
+
+    /** Soft green used for the goal when no sprite is available. */
+    public static final Color SOFT_GREEN = new Color(144, 216, 150);
 
     private double x;
     private double y;
@@ -88,8 +95,44 @@ public class GoalItem {
             g.drawImage(sprite, (int) x, (int) y, SIZE, SIZE, null);
         } else {
             // Fallback so the item is always visible if its PNG failed to load.
-            g.setColor(new java.awt.Color(255, 200, 40));
+            g.setColor(SOFT_GREEN);
             g.fillRect((int) x, (int) y, SIZE, SIZE);
         }
+    }
+
+    /**
+     * Loads the goal position for a level from {@code assets/goals[number].txt}.
+     * Each non-comment line is {@code x y} (the goal's top-left corner). The
+     * first such line is used; a missing or empty file falls back to the
+     * bottom-right corner of a {@code 800x600} window so existing levels keep
+     * working without a goals file.
+     */
+    public static GoalItem loadFromLevel(int levelNumber, String assetDir,
+                                         int windowWidth, int windowHeight) {
+        Path path = Path.of(assetDir, "goals" + levelNumber + ".txt");
+        if (!Files.exists(path)) {
+            return bottomRight(windowWidth, windowHeight);
+        }
+        try {
+            for (String rawLine : Files.readAllLines(path)) {
+                String line = rawLine.trim();
+                if (line.isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] parts = line.split("\\s+");
+                if (parts.length < 2) {
+                    System.out.println("Warning: skipping malformed goal line: " + rawLine);
+                    continue;
+                }
+                double gx = Double.parseDouble(parts[0]);
+                double gy = Double.parseDouble(parts[1]);
+                return new GoalItem(gx, gy);
+            }
+        } catch (IOException | NumberFormatException e) {
+            System.out.println("Warning: Could not load goal for level "
+                    + levelNumber + " - " + e.getMessage());
+        }
+        // File present but had no usable line: fall back to the corner.
+        return bottomRight(windowWidth, windowHeight);
     }
 }

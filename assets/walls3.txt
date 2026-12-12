@@ -1,0 +1,27 @@
+# Wall rectangles for level 3 (code-driven level format)
+# format: startX startY endX endY width
+#   - A thick line from (startX, startY) to (endX, endY), thickness centered on
+#     the segment. Axis-aligned walls are exact rectangles (width/2 padding).
+#
+# 800x600 window, player 40x40 spawns at (4,4), goal anchored bottom-right (740,540).
+
+0 300 200 300 12
+100 400 700 400 12
+574 400 574 600 12
+100 500 500 500 12
+106 400 106 500 12
+294 300 294 100 12
+100 100 100 200 12
+100 106 300 106 12
+400 150 400 300 12
+400 50 400 0 12
+294 0 294 200 12
+500 0 500 200 12
+500 300 500 400 12
+394 300 506 300 12
+400 300 600 300 12
+600 0 600 50 12
+600 150 600 306 12
+700 0 700 150 12
+700 300 700 406 12
+680 500 800 500 12

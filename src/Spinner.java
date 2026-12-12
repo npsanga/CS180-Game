@@ -2,8 +2,10 @@ import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,6 +38,14 @@ public class Spinner {
     private final double thickness;
     private final double speedDegrees;
 
+    /**
+     * Squared radius of the disc that fully contains every position the bar can
+     * sweep through (the farthest point on the bar is its outer corner, at
+     * sqrt(length^2 + (thickness/2)^2) from the pivot). Squared, so the cheap
+     * rejection test in {@link #intersects} never needs a square root.
+     */
+    private final double reachRadiusSq;
+
     private double angle;
 
     public Spinner(double originX, double originY, double length, double thickness,
@@ -46,6 +56,8 @@ public class Spinner {
         this.thickness = thickness;
         this.speedDegrees = speedDegrees;
         this.angle = startAngleDegrees;
+        double half = thickness / 2.0;
+        this.reachRadiusSq = length * length + half * half;
     }
 
     public double getOriginX() {
@@ -89,6 +101,17 @@ public class Spinner {
 
     /** True if this spinning bar overlaps the given rectangle (e.g. the player). */
     public boolean intersects(Rectangle2D other) {
+        // Cheap rejection first: the bar can never reach farther than its outer
+        // corner (reachRadius) from the pivot. If the nearest edge of the player
+        // box is farther than that, no rotation could overlap it, so we skip
+        // building the (expensive) Area geometry entirely.
+        double nearestX = Math.max(other.getX(), Math.min(originX, other.getX() + other.getWidth()));
+        double nearestY = Math.max(other.getY(), Math.min(originY, other.getY() + other.getHeight()));
+        double ddx = originX - nearestX;
+        double ddy = originY - nearestY;
+        if (ddx * ddx + ddy * ddy > reachRadiusSq) {
+            return false;
+        }
         return rotatedArea().intersects(other);
     }
 
@@ -123,6 +146,15 @@ public class Spinner {
             g2.setColor(new Color(233, 69, 96));
             g2.fill(new Rectangle2D.Double(rx, ry, length, thickness));
         }
+        // Dark gray knob at the pivot (inner) end of the red rod, opposite the
+        // tip. Drawn in the rotated frame; it stays on the pivot as the bar spins.
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+        double knobRadius = thickness / 2.0 + 2.0;
+        g2.setColor(new Color(70, 70, 70));
+        g2.fill(new Ellipse2D.Double(
+                originX - knobRadius, originY - knobRadius,
+                knobRadius * 2.0, knobRadius * 2.0));
         g2.dispose();
     }
 

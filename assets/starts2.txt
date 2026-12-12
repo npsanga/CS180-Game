@@ -1,0 +1,4 @@
+# Player spawn (top-left) for level 2, in screen pixels. format: x y
+# 800x600 window, 40x40 player. Bottom-left corner: x=4, y=600-4-40=556.
+# The left column (x < 144) is open top-to-bottom in walls2.txt, so this is walkable.
+4 556

@@ -1,4 +1,5 @@
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
@@ -34,6 +35,14 @@ public class Enemy {
     private double y;
     private boolean movingToEnd = true;
 
+    /**
+     * Current direction of travel in radians (atan2 of the movement vector),
+     * where 0 points to the right. The sprite - which by default faces right -
+     * is rotated by this heading so enemies look correct on horizontal,
+     * vertical, and diagonal patrol routes alike.
+     */
+    private double heading = 0.0;
+
     public Enemy(double startX, double startY, double endX, double endY, double speed) {
         this.startX = startX;
         this.startY = startY;
@@ -42,6 +51,16 @@ public class Enemy {
         this.speed = speed;
         this.x = startX;
         this.y = startY;
+        // Face from the start point toward the end point at spawn.
+        this.heading = Math.atan2(endY - startY, endX - startX);
+    }
+
+    /**
+     * Current direction of travel in radians (0 = facing right). Used to rotate
+     * the enemy sprite so it always faces the way it is moving.
+     */
+    public double getHeading() {
+        return heading;
     }
 
     public double getX() {
@@ -72,6 +91,9 @@ public class Enemy {
         double dx = targetX - x;
         double dy = targetY - y;
         double dist = Math.hypot(dx, dy);
+
+        // Remember the direction of travel so the sprite faces where it is going.
+        heading = Math.atan2(dy, dx);
 
         if (dist <= speed) {
             // Reached the current target; flip direction for the next tick.
@@ -113,26 +135,27 @@ public class Enemy {
         return new double[]{playerBounds.getX(), playerBounds.getY()};
     }
 
-    public void draw(Graphics g, Image sprite) {
-        draw(g, sprite, sprite);
-    }
-
     /**
-     * Draws the enemy using a two-frame animation: {@code frameToEnd} while it
-     * travels toward its end point, {@code frameToStart} while returning toward
-     * its start point. Either may be null, in which case a fallback square is
-     * drawn so the enemy is always visible.
+     * Draws the enemy so it always faces its current direction of travel. The
+     * supplied {@code sprite} is assumed to face right (heading 0) and is
+     * rotated about the sprite's center by {@link #getHeading()}. A null sprite
+     * falls back to a solid square so the enemy is always visible.
      */
-    public void draw(Graphics g, Image frameToEnd, Image frameToStart) {
-        Image sprite = movingToEnd ? frameToEnd : frameToStart;
-        if (sprite != null) {
-            g.drawImage(sprite, (int) x, (int) y, SIZE, SIZE, null);
-        } else {
+    public void draw(Graphics g, Image sprite) {
+        if (sprite == null) {
             // Fallback so an enemy is always visible even if its PNG failed to
             // load (e.g. ImageIO.read returned null without throwing).
             g.setColor(new java.awt.Color(155, 89, 182));
             g.fillRect((int) x, (int) y, SIZE, SIZE);
+            return;
         }
+        Graphics2D g2 = (Graphics2D) g.create();
+        double cx = x + SIZE / 2.0;
+        double cy = y + SIZE / 2.0;
+        g2.translate(cx, cy);
+        g2.rotate(heading);
+        g2.drawImage(sprite, -SIZE / 2, -SIZE / 2, SIZE, SIZE, null);
+        g2.dispose();
     }
 
     /**

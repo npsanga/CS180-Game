@@ -1,3 +1,4 @@
 # Checkpoints for level 2
 # format: x y   (top-left corner, screen pixels; touching it moves the spawn point there)
-20 300
+
+355 500

@@ -15,6 +15,10 @@ public class GameTimer {
     private static long stopMs = 0L;
     private static boolean running = false;
 
+    // Accumulated time added to the clock as a penalty (e.g. 0.5s per death),
+    // so the displayed time reflects deaths as well as real elapsed time.
+    private static long penaltyMs = 0L;
+
     private GameTimer() {
         // Static-only holder; no instances.
     }
@@ -23,6 +27,7 @@ public class GameTimer {
     public static void start() {
         startMs = System.currentTimeMillis();
         stopMs = 0L;
+        penaltyMs = 0L;
         running = true;
     }
 
@@ -34,15 +39,27 @@ public class GameTimer {
         }
     }
 
-    /** Milliseconds elapsed: live while running, fixed after stop(). */
+    /** Milliseconds elapsed (plus any penalty): live while running, fixed after stop(). */
     public static long elapsedMs() {
+        long base;
         if (running) {
-            return System.currentTimeMillis() - startMs;
+            base = System.currentTimeMillis() - startMs;
+        } else if (stopMs > 0L) {
+            base = stopMs - startMs;
+        } else {
+            base = 0L;
         }
-        if (stopMs > 0L) {
-            return stopMs - startMs;
+        return base + penaltyMs;
+    }
+
+    /**
+     * Adds a penalty (in milliseconds) to the running clock, e.g. 500 ms per
+     * death, so the final time counts deaths as extra elapsed time.
+     */
+    public static void addPenalty(long millis) {
+        if (millis > 0L) {
+            penaltyMs += millis;
         }
-        return 0L;
     }
 
     /** True between start() and stop(). */

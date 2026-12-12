@@ -77,6 +77,8 @@ class CheckpointTest {
                 List.of(first, second), 200, 200);
 
         assertArrayEquals(new double[]{400, 400}, spawn, 1e-9);
-        assertTrue(first.isActivated() && second.isActivated());
+        // Only the most recently touched checkpoint stays activated.
+        assertFalse(first.isActivated(), "earlier checkpoint should deactivate");
+        assertTrue(second.isActivated(), "latest checkpoint should stay activated");
     }
 }

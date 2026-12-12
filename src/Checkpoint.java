@@ -66,10 +66,12 @@ public class Checkpoint {
 
     /**
      * Given the current spawn point and a list of checkpoints, returns the
-     * spawn point after applying any newly-touched checkpoints. If the player
-     * overlaps a checkpoint that has not been activated yet, that checkpoint is
-     * activated and becomes the new spawn point. Returns a two-element array
-     * {@code {spawnX, spawnY}}.
+     * spawn point after applying any newly-touched checkpoints. A level may
+     * contain many checkpoints, but only the one most recently touched by the
+     * player is "activated": touching a checkpoint activates it and deactivates
+     * all the others, and the activated checkpoint becomes the spawn point. If
+     * the player overlaps no checkpoint, the spawn point is unchanged. Returns a
+     * two-element array {@code {spawnX, spawnY}}.
      *
      * Headless and rendering-independent (uses only java.awt.geom), so it can
      * be tested without a window.
@@ -77,7 +79,12 @@ public class Checkpoint {
     public static double[] applySpawn(Rectangle2D playerBounds,
             List<Checkpoint> checkpoints, double currentSpawnX, double currentSpawnY) {
         for (Checkpoint checkpoint : checkpoints) {
-            if (!checkpoint.isActivated() && checkpoint.isTouchedBy(playerBounds)) {
+            if (checkpoint.isTouchedBy(playerBounds)) {
+                // Only the most recently touched checkpoint stays activated;
+                // deactivate the others so the visual reflects the current spawn.
+                for (Checkpoint other : checkpoints) {
+                    other.activated = false;
+                }
                 double[] spawn = checkpoint.activate();
                 currentSpawnX = spawn[0];
                 currentSpawnY = spawn[1];
@@ -87,19 +94,26 @@ public class Checkpoint {
     }
 
     /**
-     * Draws the checkpoint. Activated checkpoints are tinted green, untouched
-     * ones gray, so the player can see which ones are still "live". If the PNG
-     * failed to load, a colored fallback square is drawn instead.
+     * Draws the checkpoint using two distinct sprites: {@code activatedSprite}
+     * once the player has touched it, otherwise {@code sprite}. When both are
+     * null, colored fallback squares are drawn (green when activated, gray
+     * otherwise) so the checkpoint is always visible.
      */
-    public void draw(Graphics g, Image sprite) {
-        if (sprite != null) {
-            g.drawImage(sprite, (int) x, (int) y, SIZE, SIZE, null);
-            // Overlay a small marker so state is visible even with shared art.
-            g.setColor(activated ? new Color(60, 200, 90) : new Color(170, 170, 170));
-            g.fillRect((int) x + 4, (int) y + 4, SIZE - 8, SIZE - 8);
+    public void draw(Graphics g, Image sprite, Image activatedSprite) {
+        if (activated) {
+            if (activatedSprite != null) {
+                g.drawImage(activatedSprite, (int) x, (int) y, SIZE, SIZE, null);
+            } else {
+                g.setColor(new Color(60, 200, 90));
+                g.fillRect((int) x, (int) y, SIZE, SIZE);
+            }
         } else {
-            g.setColor(activated ? new Color(60, 200, 90) : new Color(170, 170, 170));
-            g.fillRect((int) x, (int) y, SIZE, SIZE);
+            if (sprite != null) {
+                g.drawImage(sprite, (int) x, (int) y, SIZE, SIZE, null);
+            } else {
+                g.setColor(new Color(170, 170, 170));
+                g.fillRect((int) x, (int) y, SIZE, SIZE);
+            }
         }
     }
 

@@ -61,23 +61,40 @@ class MazeCollisionTest {
     }
 
     @Test
-    @DisplayName("The real level1.png registers wall collisions that reset the player")
-    void realLevelCollidesOnWalls() throws Exception {
-        MazeCollision mc = MazeCollision.fromLevel(1, 800, 600, 40);
+    @DisplayName("A wall built from any rectangle registers a collision that resets the player")
+    void wallRectanglesCollideAndReset() {
+        // Self-contained: does not depend on the contents of any walls{n}.txt.
+        java.util.List<Wall> walls = new java.util.ArrayList<>();
+        walls.add(new Wall(100, 0, 100, 200, 20)); // x=90..110, y=0..200
 
-        boolean foundWall = false;
-        for (int y = 0; y < 600 && !foundWall; y += 40) {
-            for (int x = 0; x < 800 && !foundWall; x += 40) {
-                if (mc.touchesWall(x, y)) {
-                    foundWall = true;
-                    double[] resolved = mc.resolvePosition(x, y);
-                    assertArrayEquals(
-                            new double[]{MazeCollision.START_X, MazeCollision.START_Y},
-                            resolved,
-                            "touching a real level wall sends the player to the start");
-                }
-            }
-        }
-        assertTrue(foundWall, "level1.png should contain at least one wall");
+        MazeCollision mc = MazeCollision.fromWalls(walls, 200, 200, 20);
+
+        // Overlapping the wall collides and resets to the start.
+        assertTrue(mc.touchesWall(95, 50), "player overlapping a wall should collide");
+        assertArrayEquals(
+                new double[]{MazeCollision.START_X, MazeCollision.START_Y},
+                mc.resolvePosition(95, 50),
+                "touching a wall sends the player to the start");
+
+        // Clear of the wall on either side, no collision.
+        assertFalse(mc.touchesWall(50, 50), "left of the wall should be open");
+        assertFalse(mc.touchesWall(150, 50), "right of the wall should be open");
+    }
+
+    @Test
+    @DisplayName("A thin wall between the player's corners still collides (walk straight up)")
+    void thinVerticalWallBetweenCornersCollides() {
+        // Reproduces the bug where walking straight up into a narrow vertical
+        // wall never registered, because only the four box corners were sampled.
+        // Wall at x=100 with thickness 12 covers x=94..106. Player box is 40 wide;
+        // positioned at x=80 its corners sit at x=80 and x=119, so the wall falls
+        // strictly between them and must still be detected by full-box sampling.
+        java.util.List<Wall> walls = new java.util.ArrayList<>();
+        walls.add(new Wall(100, 0, 100, 200, 12)); // thin vertical wall
+
+        MazeCollision mc = MazeCollision.fromWalls(walls, 200, 200, 40);
+
+        assertTrue(mc.touchesWall(80, 50),
+                "a thin wall crossing the middle of the player box should collide");
     }
 }

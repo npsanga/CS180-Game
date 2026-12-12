@@ -1,0 +1,3 @@
+# Goal item position for level 3
+# format: x y   (top-left corner of the goal, screen pixels; touching it wins the level)
+750 520

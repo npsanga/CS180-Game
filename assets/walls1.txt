@@ -1,0 +1,9 @@
+# Wall rectangles for level 1 (new code-driven level format)
+# format: startX startY endX endY width
+#   - A thick line from (startX, startY) to (endX, endY), with pixel-thickness
+#     "width" centered on the segment. For axis-aligned segments this is exactly
+#     a rectangle (width/2 padding on both sides of the segment line).
+
+266 0 266 400 12
+533 200 533 600 12
+
