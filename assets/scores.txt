@@ -1,2 +1,3 @@
 # Top 10 high scores (fastest first)
 # Format: name<TAB>elapsed_ms
+Nathan	77355

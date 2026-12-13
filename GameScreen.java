@@ -16,8 +16,8 @@ import javax.imageio.ImageIO;
 
 public class GameScreen extends JFrame {
 
-    private static final int WINDOW_WIDTH = 800;
-    private static final int WINDOW_HEIGHT = 600;
+    private static final int WINDOW_WIDTH = 1600;
+    private static final int WINDOW_HEIGHT = 1200;
     private static final int FRAME_DELAY = 16; // ~60 FPS
 
     // How many lives the player starts with; the run ends when they run out.
